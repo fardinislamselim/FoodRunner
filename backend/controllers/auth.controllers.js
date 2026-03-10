@@ -1,10 +1,11 @@
 import User from "../models/user.model.js";
-import bcript from "bcryptjs";
+import bcrypt from "bcryptjs";
+import genToken from "../utils/token.js";
 
 const singUp = async (req, res) => {
   try {
     const { name, email, password, mobile, role } = req.body;
-    const user = await User.findOne({ email });
+    let user = await User.findOne({ email });
     if (user) {
       return res.status(400).json({ message: "User already exist!" });
     }
@@ -20,15 +21,52 @@ const singUp = async (req, res) => {
     }
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = await User.create({
+    user = await User.create({
       name,
       email,
       password: hashedPassword,
-      mobaile,
+      mobile,
       role,
     });
-    return res.status(201).json({ message: "User created successfully" });
+
+    return res.status(201).json({ user });
   } catch (error) {
     return res.sstatus(500).json({ message: "Internal Server Error" });
   }
 };
+
+const singIn = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    let user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(400).json({ message: "User not found!" });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return (res, status(400).json({ message: "Invalid credentials!" }));
+    }
+    const token = genToken(user._id);
+    res.cookie("token", token, {
+      secure: false,
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+    return res.status(200).json({ user });
+  } catch (error) {
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
+};
+
+const singOut = (req, res) => {
+  try {
+    res.clearCookie("token");
+    return res.status(200).json({ message: "Logged out successfully!" });
+  } catch (error) {
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
+};
+
+export { singUp, singIn, singOut };
